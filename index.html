@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Sim Log: Planetary Evolution Game</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { margin: 0; background: #0d1117; color: #e6edf3; padding: 20px; }
+    .container { max-width: 1180px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 1.5rem; color: #58a6ff; }
+    .scenario-bar { display: flex; align-items: center; gap: 8px; }
+    select { background: #161b22; color: #e6edf3; border: 1px solid #30363d; padding: 8px 12px; border-radius: 6px; font-weight: 600; }
+    .hud { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 16px; }
+    @media (max-width: 900px) { .hud { grid-template-columns: repeat(2, 1fr); } }
+    .stat-card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 10px; text-align: center; }
+    .stat-label { font-size: 0.72rem; color: #8b949e; text-transform: uppercase; }
+    .stat-value { font-size: 1.25rem; font-weight: bold; margin-top: 4px; }
+    .banner { background: #1f2937; border-left: 4px solid #58a6ff; padding: 12px 16px; border-radius: 6px; margin-bottom: 12px; font-weight: 500; }
+    .narrator-card { background: #131c2b; border: 1px solid #2f81f7; border-left: 4px solid #79c0ff; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; }
+    .narrator-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .narrator-tag { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: #79c0ff; font-weight: 700; }
+    .narrator-text { font-size: 0.92rem; line-height: 1.45; color: #e6edf3; }
+    .main-grid { display: grid; grid-template-columns: 2.1fr 1fr; gap: 16px; }
+    @media (max-width: 900px) { .main-grid { grid-template-columns: 1fr; } }
+    .panel { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 16px; margin-bottom: 14px; }
+    .map-wrap { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 10px; margin-bottom: 14px; }
+    canvas#planet-map-canvas { width: 100%; height: 210px; display: block; border-radius: 6px; background: #07131f; }
+    .chart-wrap { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 10px; margin-bottom: 14px; }
+    canvas#metrics-chart { width: 100%; height: 160px; display: block; }
+    canvas#family-tree-canvas { width: 100%; height: 230px; display: block; cursor: pointer; background: #0d1117; border: 1px solid #30363d; border-radius: 8px; }
+    .tree-inspector { margin-top: 8px; padding: 8px 10px; background: #0d1117; border: 1px solid #21262d; border-radius: 6px; font-size: 0.8rem; color: #c9d1d9; }
+    .legend { display: flex; gap: 14px; font-size: 0.76rem; color: #8b949e; margin-top: 6px; flex-wrap: wrap; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .species-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-top: 12px; }
+    .species-card { background: #0d1117; border: 2px solid #30363d; border-radius: 8px; padding: 10px; cursor: pointer; transition: 0.15s; }
+    .species-card:hover { border-color: #58a6ff; }
+    .species-card.selected { border-color: #3fb950; background: #122117; }
+    .species-header { display: flex; align-items: center; gap: 10px; }
+    canvas.sprite { width: 52px; height: 52px; image-rendering: pixelated; background: #161b22; border-radius: 6px; border: 1px solid #21262d; }
+    .badge { display: inline-block; font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; background: #21262d; color: #a5d6ff; margin-top: 3px; }
+    .traits { font-size: 0.76rem; color: #8b949e; margin-top: 8px; line-height: 1.4; }
+    .lineage { font-size: 0.72rem; color: #79c0ff; margin-top: 6px; border-top: 1px solid #21262d; padding-top: 5px; }
+    .controls { display: flex; flex-direction: column; gap: 8px; }
+    button { background: #21262d; color: #e6edf3; border: 1px solid #30363d; padding: 9px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; text-align: left; }
+    button:hover { background: #30363d; }
+    button.mini-btn { padding: 4px 8px; font-size: 0.75rem; }
+    button.primary { background: #238636; border-color: #2ea043; text-align: center; font-size: 1rem; }
+    button.primary:hover { background: #2ea043; }
+    button.ai-btn { background: #1f6feb; border-color: #388bfd; text-align: center; }
+    .milestone-item { font-size: 0.82rem; padding: 6px 8px; border-radius: 6px; background: #0d1117; border: 1px solid #21262d; margin-top: 6px; }
+    .milestone-item.done { border-color: #2ea043; color: #7ee787; }
+    .log-box { margin-top: 14px; max-height: 170px; overflow-y: auto; font-size: 0.82rem; color: #c9d1d9; background: #0d1117; padding: 10px; border-radius: 6px; border: 1px solid #30363d; }
+    .log-entry { padding: 4px 0; border-bottom: 1px solid #21262d; }
+    .extinct-item { font-size: 0.78rem; color: #f85149; padding: 5px 0; border-bottom: 1px solid #21262d; }
+    .chronicle-box { margin-top: 12px; padding: 10px; background: #0d1117; border: 1px solid #388bfd; border-radius: 6px; font-size: 0.84rem; line-height: 1.45; color: #a5d6ff; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>SIM LOG // Planetary Evolution Sandbox</h1>
+    <div class="scenario-bar">
+      <select id="scenario-select">
+        <option value="earthlike">Temperate Ocean World</option>
+        <option value="frozen">Frozen Ice-Moon</option>
+        <option value="scorched">Scorched Greenhouse World</option>
+        <option value="jungle">High-Oxygen Jungle World</option>
+      </select>
+      <button onclick="resetGame()">Start / Reset World</button>
+    </div>
+  </header>
+
+  <div class="hud">
+    <div class="stat-card"><div class="stat-label">Epoch / Time</div><div class="stat-value" id="hud-epoch">0 / 50</div></div>
+    <div class="stat-card"><div class="stat-label">Global Temp</div><div class="stat-value" id="hud-temp">26.0°C</div></div>
+    <div class="stat-card"><div class="stat-label">Forecast</div><div class="stat-value" id="hud-forecast" style="font-size:0.95rem; color:#79c0ff;">Steady</div></div>
+    <div class="stat-card"><div class="stat-label">Oxygen</div><div class="stat-value" id="hud-oxy">8.0%</div></div>
+    <div class="stat-card"><div class="stat-label">Energy</div><div class="stat-value" id="hud-energy" style="color:#3fb950;">3</div></div>
+    <div class="stat-card"><div class="stat-label">Legacy Score</div><div class="stat-value" id="hud-score" style="color:#d29922;">0</div></div>
+  </div>
+
+  <div class="banner" id="status-banner">Loading planet...</div>
+
+  <div class="narrator-card">
+    <div class="narrator-top">
+      <span class="narrator-tag">AI Change Narrator</span>
+      <button class="mini-btn" onclick="refreshNarration()">Re-Narrate Turn</button>
+    </div>
+    <div class="narrator-text" id="narrator-box">Initializing narrator...</div>
+  </div>
+
+  <div class="main-grid">
+    <div>
+      <div class="panel">
+        <div class="map-wrap">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <strong>Live Planet Biome Map</strong>
+            <span style="font-size:0.76rem; color:#8b949e;" id="map-status-label">Polar / Land / Ocean Biomes</span>
+          </div>
+          <canvas id="planet-map-canvas" width="720" height="210"></canvas>
+          <div class="legend">
+            <span><i class="dot" style="background:#cbe8ff;"></i>Polar Ice</span>
+            <span><i class="dot" style="background:#3da35d;"></i>Verdant Land</span>
+            <span><i class="dot" style="background:#d9822b;"></i>Arid / Scorched Land</span>
+            <span><i class="dot" style="background:#1e6fa8;"></i>Ocean (shifts with O2)</span>
+            <span><i class="dot" style="background:#ffe66d;"></i>Active Species Markers</span>
+          </div>
+        </div>
+
+        <div class="chart-wrap">
+          <canvas id="metrics-chart" width="720" height="160"></canvas>
+          <div class="legend">
+            <span><i class="dot" style="background:#ff6b6b;"></i>Temp (°C)</span>
+            <span><i class="dot" style="background:#4ecdc4;"></i>Oxygen (%)</span>
+            <span><i class="dot" style="background:#ffe66d;"></i>Biodiversity (Active Species)</span>
+          </div>
+        </div>
+
+        <strong>Interactive Evolutionary Family Tree</strong> <span style="font-size:0.8rem; color:#8b949e;">(Click any node to inspect lineage or select an active species)</span>
+        <canvas id="family-tree-canvas" width="720" height="230" style="margin-top:8px;"></canvas>
+        <div class="legend">
+          <span><i class="dot" style="background:#3fb950;"></i>Active Species</span>
+          <span><i class="dot" style="background:#f85149;"></i>Extinct Lineage (with Extinction Epoch)</span>
+          <span><i class="dot" style="background:#58a6ff;"></i>Selected Target</span>
+        </div>
+        <div class="tree-inspector" id="tree-inspector">Click a species node in the tree to view its evolutionary history and extinction status.</div>
+      </div>
+
+      <div class="panel">
+        <strong>Active Biosphere</strong> <span style="font-size:0.8rem; color:#8b949e;">(Each species has a unique sprite; click a card to target guided mutations)</span>
+        <div class="species-grid" id="species-grid"></div>
+
+        <div class="log-box" id="events-log"></div>
+      </div>
+
+      <div class="panel">
+        <strong>Extinction Archive</strong> <span style="font-size:0.8rem; color:#8b949e;" id="extinct-count">(0 extinct)</span>
+        <div id="extinct-list" style="margin-top:8px; max-height:140px; overflow-y:auto;"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <strong>Planetary & Evolutionary Controls</strong>
+        <div class="controls" style="margin-top:10px;">
+          <button class="primary" onclick="stepEpoch()">Advance 1 Epoch (+20M yrs)</button>
+          <hr style="border-color:#30363d; width:100%;">
+          <button onclick="doAction('warm_planet')">Warm Planet (+4.5°C) — [1 Energy]</button>
+          <button onclick="doAction('cool_planet')">Cool Planet (-4.5°C) — [1 Energy]</button>
+          <button onclick="doAction('boost_oxygen')">Boost Oxygen (+4% O2) — [1 Energy]</button>
+          <hr style="border-color:#30363d; width:100%;">
+          <button onclick="doAction('mutate_insulation')">Mutate Cold Insulation — [2 Energy]</button>
+          <button onclick="doAction('mutate_speed')">Mutate High Speed — [2 Energy]</button>
+          <button onclick="doAction('mutate_gigantism')">Mutate Gigantism — [2 Energy]</button>
+          <button onclick="doAction('mutate_predator')">Mutate Diet Shift — [2 Energy]</button>
+          <button onclick="doAction('mutate_biome')">Mutate Biome Shift — [2 Energy]</button>
+          <hr style="border-color:#30363d; width:100%;">
+          <button class="ai-btn" onclick="askGemini('live')">Ask Gemini Biologist Report</button>
+          <button class="ai-btn" onclick="askGemini('endgame')">Generate Full World Chronicle</button>
+        </div>
+        <div class="chronicle-box" id="chronicle-box">Click "Ask Gemini Biologist Report" for live AI commentary on your ecosystem.</div>
+      </div>
+
+      <div class="panel">
+        <strong>Run Milestones</strong>
+        <div id="milestones-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let selectedSpeciesId = null;
+  let inspectedNodeId = null;
+  let lastGameOverState = false;
+  let latestState = null;
+  let treeHitboxes = [];
+
+  function hashString(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function hslToHex(h, s, l) {
+    const hue = ((h % 360) + 360) % 360;
+    const sat = Math.max(0, Math.min(100, s)) / 100;
+    const lig = Math.max(0, Math.min(100, l)) / 100;
+    const c = (1 - Math.abs(2 * lig - 1)) * sat;
+    const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
+    const m = lig - c / 2;
+    let r = 0, g = 0, b = 0;
+    if (hue < 60) { r = c; g = x; }
+    else if (hue < 120) { r = x; g = c; }
+    else if (hue < 180) { g = c; b = x; }
+    else if (hue < 240) { g = x; b = c; }
+    else if (hue < 300) { r = x; b = c; }
+    else { r = c; b = x; }
+    const toHex = v => Math.round((v + m) * 255).toString(16).padStart(2, '0');
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+  }
+
+  function drawSprite(canvas, sp) {
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 16, 16);
+
+    const seed = hashString(`${sp.id}-${sp.name}`);
+    const hueShift = (seed % 44) - 22;
+    const patternStyle = (seed >>> 8) % 3; // 0: stripe, 1: spots, 2: dorsal band
+    const limbStyle = (seed >>> 16) % 3;    // 0: legs, 1: fins, 2: tail
+
+    const baseHues = {
+      photosynthetic: 138,
+      herbivore: 205,
+      carnivore: 348
+    };
+    const baseHue = (baseHues[sp.diet] ?? 180) + hueShift;
+    const mainColor = hslToHex(baseHue, 74, 54);
+    const hiColor = hslToHex(baseHue - 8, 86, 74);
+    const loColor = hslToHex(baseHue + 10, 68, 28);
+
+    const hw = Math.min(5, Math.max(2, Math.floor(sp.size * 0.65) + 2));
+    const hh = Math.min(4, Math.max(2, Math.floor(sp.size * 0.45) + 2));
+    const x0 = 8 - hw;
+    const y0 = 8 - hh;
+    const bw = hw * 2 + 1;
+    const bh = hh * 2 + 1;
+
+    // Drop shadow & main torso
+    ctx.fillStyle = loColor;
+    ctx.fillRect(x0 + 1, y0 + 1, bw, bh);
+    ctx.fillStyle = mainColor;
+    ctx.fillRect(x0, y0, bw, bh);
+
+    // Individual markings per species
+    if (patternStyle === 0) {
+      ctx.fillStyle = loColor;
+      for (let sx = x0 + 2; sx < x0 + bw - 1; sx += 2) {
+        ctx.fillRect(sx, y0 + 1, 1, Math.max(1, bh - 2));
+      }
+    } else if (patternStyle === 1) {
+      ctx.fillStyle = hiColor;
+      ctx.fillRect(x0 + 1, y0 + 1, 1, 1);
+      if (bw >= 5) ctx.fillRect(x0 + bw - 2, Math.min(14, y0 + bh - 2), 1, 1);
+    } else {
+      ctx.fillStyle = hiColor;
+      ctx.fillRect(x0 + 1, y0 + Math.floor(bh / 2), Math.max(1, bw - 2), 1);
+    }
+
+    // Top-left rim highlight
+    ctx.fillStyle = hiColor;
+    ctx.fillRect(x0, y0, bw, 1);
+    ctx.fillRect(x0, y0, 1, bh);
+
+    // Insulation fur/shell cap
+    if (sp.insulation > 0.4) {
+      ctx.fillStyle = '#e8f1fa';
+      ctx.fillRect(x0, Math.max(0, y0 - 1), bw, 1);
+      if (sp.insulation > 0.7 && x0 > 0) {
+        ctx.fillRect(x0 - 1, y0, 1, bh);
+      }
+    }
+
+    // Speed limbs / fins / tail
+    if (sp.speed > 0.3 || limbStyle === 2) {
+      ctx.fillStyle = hiColor;
+      const legY = Math.min(15, y0 + bh);
+      if (limbStyle === 0) {
+        ctx.fillRect(x0 + 1, legY, 1, 1);
+        ctx.fillRect(Math.min(15, x0 + bw - 2), legY, 1, 1);
+      } else if (limbStyle === 1) {
+        ctx.fillRect(Math.min(15, x0 + bw), y0 + 1, 1, Math.max(1, bh - 2));
+      } else {
+        ctx.fillRect(Math.max(0, x0 - 2), y0 + Math.floor(bh / 2), 2, 1);
+      }
+    }
+
+    // Size crest / horn / spikes
+    if (sp.size >= 2.5) {
+      ctx.fillStyle = '#ffd166';
+      const hornX = Math.min(15, x0 + bw - 2);
+      ctx.fillRect(hornX, Math.max(0, y0 - 2), 1, 2);
+      if (sp.size >= 4.5 && x0 + 1 < hornX) {
+        ctx.fillRect(x0 + 1, Math.max(0, y0 - 2), 1, 2);
+      }
+    }
+
+    // Eyes positioned by unique hash
+    const eyeX = 6 + ((seed >>> 4) % 3);
+    const eyeY = 6 + ((seed >>> 6) % 2);
+    ctx.fillStyle = '#0d1117';
+    ctx.fillRect(eyeX, eyeY, 1, 1);
+    ctx.fillRect(Math.min(15, eyeX + 2), eyeY, 1, 1);
+  }
+
+  function drawPlanetMap(state) {
+    const canvas = document.getElementById('planet-map-canvas');
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const temp = state.global_temp ?? 26;
+    const oxy = state.oxygen_pct ?? 8;
+    const cat = state.last_catastrophe;
+    const pops = state.biome_pops || { ocean: 0, land: 0, polar: 0 };
+
+    const oxyBoost = Math.min(45, Math.max(0, (oxy - 5) * 1.6));
+    const warmShift = Math.min(35, Math.max(0, (temp - 25) * 1.4));
+    const oceanR = Math.min(120, Math.round(20 + warmShift));
+    const oceanG = Math.min(190, Math.round(92 + oxyBoost * 0.7 - warmShift * 0.4));
+    const oceanB = Math.min(220, Math.round(156 + oxyBoost - warmShift * 0.6));
+    ctx.fillStyle = `rgb(${oceanR}, ${oceanG}, ${oceanB})`;
+    ctx.fillRect(0, 0, w, h);
+
+    const continents = [
+      { cx: w * 0.22, cy: h * 0.48, rx: w * 0.12, ry: h * 0.24 },
+      { cx: w * 0.52, cy: h * 0.44, rx: w * 0.16, ry: h * 0.28 },
+      { cx: w * 0.80, cy: h * 0.54, rx: w * 0.11, ry: h * 0.20 },
+    ];
+
+    let landColor = '#3da35d';
+    if (temp > 40) {
+      landColor = '#b84a27';
+    } else if (temp > 33 || oxy < 7) {
+      landColor = '#c98a36';
+    } else if (oxy >= 18) {
+      landColor = '#279c56';
+    }
+
+    ctx.fillStyle = landColor;
+    continents.forEach(c => {
+      ctx.beginPath();
+      ctx.ellipse(c.cx, c.cy, c.rx, c.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    const polarThickness = Math.max(8, Math.min(h * 0.44, Math.round((22 - temp) * 1.6)));
+    ctx.fillStyle = 'rgba(216, 238, 255, 0.88)';
+    ctx.fillRect(0, 0, w, polarThickness);
+    ctx.fillRect(0, h - polarThickness, w, polarThickness);
+
+    if (cat === 'Deep Freeze') {
+      ctx.fillStyle = 'rgba(180, 225, 255, 0.28)';
+      ctx.fillRect(0, 0, w, h);
+    } else if (cat === 'Supervolcano') {
+      ctx.fillStyle = 'rgba(235, 94, 40, 0.25)';
+      ctx.fillRect(0, 0, w, h);
+      [w * 0.3, w * 0.55, w * 0.78].forEach(vx => {
+        ctx.beginPath();
+        ctx.arc(vx, h * 0.48, 12, 0, Math.PI * 2);
+        ctx.fillStyle = '#ff6b35';
+        ctx.fill();
+      });
+    } else if (cat === 'Asteroid Impact') {
+      ctx.beginPath();
+      ctx.arc(w * 0.62, h * 0.5, 22, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 190, 60, 0.45)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(w * 0.62, h * 0.5, 8, 0, Math.PI * 2);
+      ctx.fillStyle = '#2b1912';
+      ctx.fill();
+    }
+
+    const biomeZones = {
+      polar: { minX: 40, maxX: w - 40, minY: 6, maxY: Math.max(18, polarThickness + 6) },
+      land: { minX: w * 0.14, maxX: w * 0.86, minY: h * 0.34, maxY: h * 0.64 },
+      ocean: { minX: 30, maxX: w - 30, minY: polarThickness + 14, maxY: h - polarThickness - 14 },
+    };
+
+    (state.active_species || []).forEach((sp, idx) => {
+      const z = biomeZones[sp.biome] || biomeZones.ocean;
+      const fracX = ((idx * 37 + sp.population % 97) % 100) / 100;
+      const fracY = ((idx * 53 + Math.round(sp.size * 19)) % 100) / 100;
+      const px = z.minX + fracX * Math.max(10, z.maxX - z.minX);
+      const py = z.minY + fracY * Math.max(8, z.maxY - z.minY);
+      const r = Math.min(8, Math.max(3, Math.round(Math.log10(Math.max(100, sp.population)) * 1.6)));
+
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fillStyle = sp.id === selectedSpeciesId ? '#3fb950' : '#ffe66d';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#0d1117';
+      ctx.stroke();
+    });
+
+    ctx.fillStyle = '#e6edf3';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText(`POLAR (pop: ${(pops.polar || 0).toLocaleString()})`, 10, 15);
+    ctx.fillText(`LAND (pop: ${(pops.land || 0).toLocaleString()})`, 10, h * 0.5 + 4);
+    ctx.fillText(`OCEAN (pop: ${(pops.ocean || 0).toLocaleString()})`, 10, h - 10);
+
+    document.getElementById('map-status-label').innerText =
+      cat ? `Event: ${cat} | Temp ${temp}°C | O2 ${oxy}%` : `Temp ${temp}°C | O2 ${oxy}%`;
+  }
+
+  function drawMetricsChart(history) {
+    const canvas = document.getElementById('metrics-chart');
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const padL = 36, padR = 14, padT = 14, padB = 24;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    ctx.strokeStyle = '#21262d';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + (plotH * i) / 4;
+      ctx.beginPath();
+      ctx.moveTo(padL, y);
+      ctx.lineTo(w - padR, y);
+      ctx.stroke();
+    }
+
+    if (!history || history.length < 2) {
+      ctx.fillStyle = '#8b949e';
+      ctx.font = '12px sans-serif';
+      ctx.fillText('Advance epochs to plot Temperature, Oxygen, and Biodiversity.', padL + 8, padT + 22);
+      return;
+    }
+
+    const temps = history.map(d => d.temp);
+    const oxy = history.map(d => d.oxygen);
+    const bio = history.map(d => d.biodiversity);
+
+    const minVal = Math.min(-20, ...temps, ...oxy, 0);
+    const maxVal = Math.max(50, ...temps, ...oxy, ...bio);
+    const range = Math.max(1, maxVal - minVal);
+
+    const toX = (idx) => padL + (idx / (history.length - 1)) * plotW;
+    const toY = (val) => padT + plotH - ((val - minVal) / range) * plotH;
+
+    ctx.fillStyle = '#8b949e';
+    ctx.font = '10px sans-serif';
+    ctx.fillText(`${Math.round(maxVal)}`, 4, padT + 8);
+    ctx.fillText(`${Math.round(minVal)}`, 4, padT + plotH);
+
+    ctx.fillText(`Ep ${history[0].epoch}`, padL, h - 6);
+    const lastEp = `Ep ${history[history.length - 1].epoch}`;
+    ctx.fillText(lastEp, w - padR - ctx.measureText(lastEp).width, h - 6);
+
+    function plotSeries(values, color) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      values.forEach((val, i) => {
+        const x = toX(i);
+        const y = toY(val);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    plotSeries(temps, '#ff6b6b');
+    plotSeries(oxy, '#4ecdc4');
+    plotSeries(bio, '#ffe66d');
+  }
+
+  function buildFamilyTreeGraph(state) {
+    const nodes = new Map();
+    const edges = [];
+    const edgeSet = new Set();
+
+    function addEdge(fromId, toId) {
+      if (!fromId || !toId || fromId === toId) return;
+      const key = `${fromId}->${toId}`;
+      if (!edgeSet.has(key)) {
+        edgeSet.add(key);
+        edges.push({ from: fromId, to: toId });
+      }
+    }
+
+    (state.active_species || []).forEach(sp => {
+      nodes.set(sp.id, {
+        id: sp.id,
+        name: sp.name,
+        biome: sp.biome,
+        diet: sp.diet,
+        niche: sp.niche,
+        population: sp.population,
+        origin_epoch: sp.origin_epoch,
+        extinct: false,
+        extinct_epoch: null,
+        cause: null,
+        lineage: sp.lineage || [`${sp.name} (${sp.id})`]
+      });
+
+      const chainIds = (sp.lineage || []).map(entry => {
+        const match = entry.match(/\((SP-\d+)\)/);
+        const nameMatch = entry.match(/^(.+?)\s*\((SP-\d+)\)/);
+        const id = match ? match[1] : entry;
+        const name = nameMatch ? nameMatch[1].trim() : entry;
+        if (!nodes.has(id)) {
+          nodes.set(id, {
+            id,
+            name,
+            biome: sp.biome,
+            diet: sp.diet,
+            niche: 'Ancestor',
+            population: null,
+            origin_epoch: 0,
+            extinct: false,
+            extinct_epoch: null,
+            cause: null,
+            lineage: []
+          });
+        }
+        return id;
+      });
+
+      for (let i = 0; i < chainIds.length - 1; i++) {
+        addEdge(chainIds[i], chainIds[i + 1]);
+      }
+    });
+
+    (state.extinct_species || []).forEach(ex => {
+      const existing = nodes.get(ex.id);
+      nodes.set(ex.id, {
+        id: ex.id,
+        name: ex.name,
+        biome: ex.biome,
+        diet: ex.diet,
+        niche: existing ? existing.niche : 'Extinct Lineage',
+        population: 0,
+        origin_epoch: ex.origin_epoch,
+        extinct: true,
+        extinct_epoch: ex.extinct_epoch,
+        cause: ex.cause,
+        lineage: existing ? existing.lineage : [`${ex.name} (${ex.id})`]
+      });
+    });
+
+    const incoming = new Map();
+    const children = new Map();
+    nodes.forEach((_, id) => { incoming.set(id, 0); children.set(id, []); });
+    edges.forEach(e => {
+      if (nodes.has(e.from) && nodes.has(e.to)) {
+        incoming.set(e.to, (incoming.get(e.to) || 0) + 1);
+        children.get(e.from).push(e.to);
+      }
+    });
+
+    const depth = new Map();
+    const queue = [];
+    nodes.forEach((_, id) => {
+      if ((incoming.get(id) || 0) === 0) {
+        depth.set(id, 0);
+        queue.push(id);
+      }
+    });
+
+    while (queue.length > 0) {
+      const curr = queue.shift();
+      const d = depth.get(curr) || 0;
+      (children.get(curr) || []).forEach(nxt => {
+        if (!depth.has(nxt) || depth.get(nxt) < d + 1) {
+          depth.set(nxt, d + 1);
+          queue.push(nxt);
+        }
+      });
+    }
+
+    nodes.forEach((_, id) => {
+      if (!depth.has(id)) depth.set(id, 0);
+    });
+
+    return { nodes, edges, depth };
+  }
+
+  function drawFamilyTree(state) {
+    const canvas = document.getElementById('family-tree-canvas');
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    treeHitboxes = [];
+
+    const { nodes, edges, depth } = buildFamilyTreeGraph(state);
+    const nodeArray = Array.from(nodes.values());
+
+    if (nodeArray.length === 0) {
+      ctx.fillStyle = '#8b949e';
+      ctx.font = '12px sans-serif';
+      ctx.fillText('No lineage nodes available.', 16, 30);
+      return;
+    }
+
+    const layers = new Map();
+    let maxDepth = 0;
+    nodeArray.forEach(n => {
+      const d = depth.get(n.id) || 0;
+      if (d > maxDepth) maxDepth = d;
+      if (!layers.has(d)) layers.set(d, []);
+      layers.get(d).push(n);
+    });
+
+    const padX = 70;
+    const padY = 34;
+    const usableW = Math.max(120, w - padX * 2);
+    const usableH = Math.max(80, h - padY * 2);
+    const positions = new Map();
+
+    for (let d = 0; d <= maxDepth; d++) {
+      const group = layers.get(d) || [];
+      const x = maxDepth === 0 ? w / 2 : padX + (d / maxDepth) * usableW;
+      group.forEach((n, idx) => {
+        const y = group.length === 1 ? h / 2 : padY + (idx / (group.length - 1)) * usableH;
+        positions.set(n.id, { x, y, node: n });
+      });
+    }
+
+    edges.forEach(e => {
+      const p1 = positions.get(e.from);
+      const p2 = positions.get(e.to);
+      if (!p1 || !p2) return;
+      ctx.strokeStyle = p2.node.extinct ? '#6e3636' : '#3b5978';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const midX = (p1.x + p2.x) / 2;
+      ctx.moveTo(p1.x, p1.y);
+      ctx.bezierCurveTo(midX, p1.y, midX, p2.y, p2.x, p2.y);
+      ctx.stroke();
+    });
+
+    positions.forEach(({ x, y, node }) => {
+      const isSelected = node.id === selectedSpeciesId;
+      const isInspected = node.id === inspectedNodeId;
+      const radius = 11;
+
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = node.extinct ? '#3a1719' : '#132a1c';
+      ctx.fill();
+      ctx.lineWidth = (isSelected || isInspected) ? 3 : 2;
+      ctx.strokeStyle = isSelected ? '#58a6ff' : (node.extinct ? '#f85149' : '#3fb950');
+      ctx.stroke();
+
+      if (node.extinct) {
+        ctx.strokeStyle = '#f85149';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x - 4, y - 4);
+        ctx.lineTo(x + 4, y + 4);
+        ctx.moveTo(x + 4, y - 4);
+        ctx.lineTo(x - 4, y + 4);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = node.extinct ? '#ffa198' : '#e6edf3';
+      ctx.font = '11px sans-serif';
+      const label = node.extinct ? `${node.name} [X Ep ${node.extinct_epoch}]` : `${node.name} (${node.id})`;
+      const textW = ctx.measureText(label).width;
+      const labelX = Math.max(6, Math.min(w - textW - 6, x - textW / 2));
+      const labelY = y < h / 2 ? y - 15 : y + 22;
+      ctx.fillText(label, labelX, labelY);
+
+      treeHitboxes.push({ id: node.id, x, y, r: radius + 6, node });
+    });
+  }
+
+  function updateTreeInspector(node) {
+    const box = document.getElementById('tree-inspector');
+    if (!node) return;
+    const status = node.extinct
+      ? `<span style="color:#f85149; font-weight:600;">EXTINCT at Epoch ${node.extinct_epoch}</span> — ${node.cause || 'Ecological decline'}`
+      : `<span style="color:#3fb950; font-weight:600;">ACTIVE</span> — Pop: ${(node.population || 0).toLocaleString()} (${node.niche})`;
+    const chain = (node.lineage && node.lineage.length) ? node.lineage.join(' -> ') : `${node.name} (${node.id})`;
+    box.innerHTML = `<strong>${node.name}</strong> (${node.id} • ${node.biome} • ${node.diet})<br>${status}<br><span style="color:#79c0ff;">Path: ${chain}</span>`;
+  }
+
+  document.getElementById('family-tree-canvas').addEventListener('click', (ev) => {
+    const canvas = ev.currentTarget;
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const cx = (ev.clientX - rect.left) * scaleX;
+    const cy = (ev.clientY - rect.top) * scaleY;
+
+    const hit = treeHitboxes.find(h => Math.hypot(cx - h.x, cy - h.y) <= h.r);
+    if (hit) {
+      inspectedNodeId = hit.id;
+      if (!hit.node.extinct) {
+        selectedSpeciesId = hit.id;
+      }
+      if (latestState) render(latestState);
+      updateTreeInspector(hit.node);
+    }
+  });
+
+  function render(state) {
+    latestState = state;
+    document.getElementById('scenario-select').value = state.scenario;
+    document.getElementById('hud-epoch').innerText = `${state.epoch} / ${state.max_epochs}`;
+    document.getElementById('hud-temp').innerText = `${state.global_temp}°C`;
+    document.getElementById('hud-forecast').innerText = state.forecast;
+    document.getElementById('hud-oxy').innerText = `${state.oxygen_pct}%`;
+    document.getElementById('hud-energy').innerText = state.energy;
+    document.getElementById('hud-score').innerText = state.score;
+    document.getElementById('status-banner').innerText = state.status_message;
+    document.getElementById('narrator-box').innerText = state.narration || state.status_message;
+
+    drawPlanetMap(state);
+    drawMetricsChart(state.history);
+    drawFamilyTree(state);
+
+    const grid = document.getElementById('species-grid');
+    grid.innerHTML = '';
+    state.active_species.forEach(sp => {
+      const card = document.createElement('div');
+      card.className = 'species-card' + (sp.id === selectedSpeciesId ? ' selected' : '');
+      card.onclick = () => {
+        selectedSpeciesId = sp.id;
+        inspectedNodeId = sp.id;
+        render(state);
+        updateTreeInspector({ ...sp, extinct: false });
+      };
+      const lineageText = (sp.lineage || []).join(' -> ');
+      card.innerHTML = `
+        <div class="species-header">
+          <canvas class="sprite" width="16" height="16" id="c-${sp.id}"></canvas>
+          <div>
+            <strong>${sp.name}</strong><br>
+            <span style="font-size:0.75rem; color:#8b949e;">${sp.id} • ${sp.biome} • ${sp.diet}</span><br>
+            <span class="badge">${sp.niche}</span>
+          </div>
+        </div>
+        <div class="traits">
+          Pop: ${sp.population.toLocaleString()} | Size: ${sp.size}<br>
+          Ideal Temp: ${sp.heat_tolerance}°C<br>
+          Insulation: ${sp.insulation} | Speed: ${sp.speed}
+        </div>
+        <div class="lineage">Lineage: ${lineageText}</div>
+      `;
+      grid.appendChild(card);
+      drawSprite(card.querySelector('canvas'), sp);
+    });
+
+    const logBox = document.getElementById('events-log');
+    logBox.innerHTML = state.events_log.slice().reverse().map(e => `<div class="log-entry">${e}</div>`).join('');
+
+    const mList = document.getElementById('milestones-list');
+    mList.innerHTML = (state.milestones || []).map(m =>
+      `<div class="milestone-item ${m.completed ? 'done' : ''}">${m.completed ? '[DONE]' : '[TODO]'} ${m.title}</div>`
+    ).join('');
+
+    const extList = document.getElementById('extinct-list');
+    document.getElementById('extinct-count').innerText = `(${state.extinct_count} extinct)`;
+    if (!state.extinct_species || state.extinct_species.length === 0) {
+      extList.innerHTML = '<div style="font-size:0.8rem; color:#8b949e;">No species have gone extinct yet.</div>';
+    } else {
+      extList.innerHTML = state.extinct_species.slice().reverse().map(e =>
+        `<div class="extinct-item"><strong>${e.name}</strong> (${e.id}, ${e.biome}, ${e.diet}) — Extinct Ep ${e.extinct_epoch}: ${e.cause}</div>`
+      ).join('');
+    }
+
+    if (state.game_over && !lastGameOverState) {
+      askGemini('endgame');
+    }
+    lastGameOverState = state.game_over;
+  }
+
+  async function refresh() {
+    const res = await fetch('/api/state');
+    render(await res.json());
+  }
+  async function stepEpoch() {
+    const res = await fetch('/api/step', { method: 'POST' });
+    render(await res.json());
+  }
+  async function doAction(action) {
+    const res = await fetch('/api/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, target_id: selectedSpeciesId })
+    });
+    render(await res.json());
+  }
+  async function resetGame() {
+    selectedSpeciesId = null;
+    inspectedNodeId = null;
+    lastGameOverState = false;
+    const scenario = document.getElementById('scenario-select').value;
+    const res = await fetch('/api/reset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scenario })
+    });
+    render(await res.json());
+  }
+  async function refreshNarration() {
+    const box = document.getElementById('narrator-box');
+    box.innerText = 'Narrating latest changes...';
+    const res = await fetch('/api/narrate', { method: 'POST' });
+    const data = await res.json();
+    box.innerText = data.narration;
+  }
+  async function askGemini(mode = 'live') {
+    const box = document.getElementById('chronicle-box');
+    box.innerText = mode === 'endgame'
+      ? 'Writing full world chronicle with Gemini...'
+      : 'Analyzing biosphere with Gemini...';
+    const res = await fetch('/api/chronicle', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode })
+    });
+    const data = await res.json();
+    box.innerText = data.chronicle;
+  }
+
+  refresh();
+</script>
+</body>
+</html>
